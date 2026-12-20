@@ -36,7 +36,7 @@ def get_all():
     return items
 
 
-def change_status(cid, needs, becomes, extra=None):
+def change_status(cid, needs, becomes, extra=None, unclaimed_only=False):
     """Update one charm, but only if it is currently in the status `needs`."""
     sets, vals, names = ["#s = :new"], {":new": becomes, ":need": needs}, {"#s": "status"}
     for k, v in (extra or {}).items():
@@ -46,7 +46,7 @@ def change_status(cid, needs, becomes, extra=None):
         vals[f":{k}"] = v
     try:
         table.update_item(Key={"id": cid}, UpdateExpression="SET " + ", ".join(sets),
-                          ConditionExpression="#s = :need",
+                          ConditionExpression="#s = :need" + (" AND attribute_not_exists(#volunteer)" if unclaimed_only else ""),
                           ExpressionAttributeNames=names,
                           ExpressionAttributeValues=vals)
         return True
@@ -79,6 +79,21 @@ def lambda_handler(event, context):
         if TOPIC_ARN:
             sns.publish(TopicArn=TOPIC_ARN, Subject=f"Warm Tree: new pledge for charm {cid}",
                         Message=f"{donor} will bring: {item}\nCharm: {cid}\nPlease collect it and stick the label on.")
+        return reply(200, {"ok": True})
+
+    if action == "claim":
+        if not VOLUNTEER_PIN or data.get("pin") != VOLUNTEER_PIN:
+            return reply(403, {"error": "Wrong volunteer PIN"})
+        who = str(data.get("volunteer", "")).strip()[:60]
+        if not who:
+            return reply(400, {"error": "Please enter your name"})
+        # Works only if the charm is pledged and nobody has claimed the pickup yet
+        if not change_status(cid, "pledged", "pledged", {"volunteer": who,
+                             "claimedAt": datetime.now(timezone.utc).isoformat()}, True):
+            return reply(409, {"error": "Another volunteer already claimed this pickup"})
+        if TOPIC_ARN:
+            sns.publish(TopicArn=TOPIC_ARN, Subject=f"Warm Tree: pickup for charm {cid} claimed",
+                        Message=f"{who} is collecting the item for charm {cid}. No one else needs to go.")
         return reply(200, {"ok": True})
 
     if action in STEPS:

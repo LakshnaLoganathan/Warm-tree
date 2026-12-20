@@ -47,6 +47,7 @@ function demo(a, d) {
   const c = demoData.find(x => x.id === d.id);
   if (a === "list") return {charms: demoData};
   if (a === "pledge") { if (c.status !== "open") throw new Error("Someone already pledged this charm"); Object.assign(c, {status: "pledged", donor: d.donor, item: d.item}); }
+  if (a === "claim") { if (c.volunteer) throw new Error("Another volunteer already claimed this pickup"); c.volunteer = d.volunteer; }
   if (a === "collect") c.status = "collected";
   if (a === "deliver") c.status = "delivered";
   return {charm: c};
@@ -77,14 +78,14 @@ function show(id, msg) {
   const c = cur;
   let h = (msg ? `<p class="note">${msg}</p>` : "") + `<h3>${esc(c.need)}</h3><p>For: ${esc(c.who)}. Status: <b>${c.status}</b></p>`;
   if (c.status === "open") h += `<input id="dn" placeholder="Your name"><input id="di" placeholder="What will you bring?" value="${esc(c.need)}"><button onclick="act('pledge')">I will bring this</button>`;
-  else h += `<p>This charm is lit. ${esc(c.donor)} is bringing: ${esc(c.item)}.</p>`;
-  h += `<details><summary>Volunteer tools</summary><input id="pin" type="password" placeholder="Volunteer PIN"><button class="alt" onclick="act('collect')">Collected, label stuck on</button><button class="alt" onclick="act('deliver')">Handed over on Christmas</button><p>QR for this charm (print it on the charm):</p><img alt="QR code" width="140" height="140" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(location.href.split('#')[0] + '#' + c.id)}"></details>`;
+  else h += `<p>This charm is lit. ${esc(c.donor)} is bringing: ${esc(c.item)}.</p><p>${c.volunteer ? "Volunteer " + esc(c.volunteer) + " is collecting it." : "No volunteer has claimed the pickup yet."}</p>`;
+  h += `<details><summary>Volunteer tools</summary><input id="pin" type="password" placeholder="Volunteer PIN"><input id="vn" placeholder="Your name (volunteer)"><button onclick="act('claim')">I will collect this</button><button class="alt" onclick="act('collect')">Collected, label stuck on</button><button class="alt" onclick="act('deliver')">Handed over on Christmas</button><p>QR for this charm (print it on the charm):</p><img alt="QR code" width="140" height="140" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(location.href.split('#')[0] + '#' + c.id)}"></details>`;
   $("panel").innerHTML = h;
 }
 async function act(a) {
   const id = cur.id, d = {id};
   if (a === "pledge") { d.donor = $("dn").value.trim(); d.item = $("di").value.trim(); if (!d.donor) return alert("Please enter your name."); }
-  else d.pin = $("pin").value;
+  else { d.pin = $("pin").value; if (a === "claim") { d.volunteer = $("vn").value.trim(); if (!d.volunteer) return alert("Please enter your volunteer name."); } }
   try {
     await api(a, d);
     await load();
