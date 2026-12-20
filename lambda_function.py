@@ -38,14 +38,16 @@ def get_all():
 
 def change_status(cid, needs, becomes, extra=None):
     """Update one charm, but only if it is currently in the status `needs`."""
-    sets, vals = ["#s = :new"], {":new": becomes, ":need": needs}
+    sets, vals, names = ["#s = :new"], {":new": becomes, ":need": needs}, {"#s": "status"}
     for k, v in (extra or {}).items():
-        sets.append(f"{k} = :{k}")
+        # "#name" placeholders are needed because words like "item" are reserved in DynamoDB
+        sets.append(f"#{k} = :{k}")
+        names[f"#{k}"] = k
         vals[f":{k}"] = v
     try:
         table.update_item(Key={"id": cid}, UpdateExpression="SET " + ", ".join(sets),
                           ConditionExpression="#s = :need",
-                          ExpressionAttributeNames={"#s": "status"},
+                          ExpressionAttributeNames=names,
                           ExpressionAttributeValues=vals)
         return True
     except ClientError as e:

@@ -11,9 +11,7 @@ h1{font:700 2rem Georgia,serif;margin:20px 12px 4px}
 .o{cursor:pointer;stroke:var(--night);stroke-width:3}
 .o:focus{stroke:#fff}
 .open{fill:var(--dim)}
-.pledged{fill:var(--gold);filter:drop-shadow(0 0 8px var(--gold))}
-.collected{fill:#7fd6a4}
-.delivered{fill:#fff}
+.pledged,.collected,.delivered{fill:var(--gold);filter:drop-shadow(0 0 8px var(--gold))}
 .key{font-size:.85rem;color:#b9cad6}
 #panel{background:var(--snow);color:#16222b;width:min(92vw,420px);margin:14px auto;padding:16px;border-radius:10px;text-align:left;box-sizing:border-box}
 #panel h3{margin:0 0 6px;font-family:Georgia,serif}
@@ -34,10 +32,10 @@ summary{cursor:pointer;margin-top:10px;color:var(--fir);font-weight:600}
 <polygon points="150,135 12,283 288,283" fill="#1f5a46"/>
 <polygon points="150,2 156,16 170,16 159,25 163,39 150,30 137,39 141,25 130,16 144,16" fill="#f2b84b"/>
 <g id="charms"></g></svg>
-<div class="key">Grey: waiting &nbsp; Gold: pledged &nbsp; Green: collected &nbsp; White: delivered</div>
+<div class="key">Grey: waiting for a donor &nbsp; Gold: someone is helping</div>
 <div id="panel">Tap a charm on the tree, or scan one from its QR code.</div>
 <script>
-const API_URL = ""; // paste your Lambda Function URL here. Empty = demo mode with sample data
+const API_URL = "https://2qtdsyn37zj2nyqkullgirbonm0eehlx.lambda-url.ap-south-1.on.aws/"; // paste your Lambda Function URL here. Empty = demo mode with sample data
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => "&#" + m.charCodeAt(0) + ";");
 let charms = [], cur = null;
