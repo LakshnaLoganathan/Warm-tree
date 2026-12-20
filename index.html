@@ -12,6 +12,11 @@ h1{font:700 2rem Georgia,serif;margin:20px 12px 4px}
 .o:focus{stroke:#fff}
 .open{fill:var(--dim)}
 .pledged,.collected,.delivered{fill:var(--gold);filter:drop-shadow(0 0 8px var(--gold))}
+.sel{stroke:#fff;stroke-width:4}
+.n{font:700 13px system-ui,sans-serif;fill:#fff;pointer-events:none}
+.nl{fill:#0c1f2c}
+.pop{transform-box:fill-box;transform-origin:center;animation:pop 1.6s ease-out 2}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.8);filter:drop-shadow(0 0 22px #fff)}100%{transform:scale(1)}}
 .key{font-size:.85rem;color:#b9cad6}
 #panel{background:var(--snow);color:#16222b;width:min(92vw,420px);margin:14px auto;padding:16px;border-radius:10px;text-align:left;box-sizing:border-box}
 #panel h3{margin:0 0 6px;font-family:Georgia,serif}
@@ -46,6 +51,7 @@ function demo(a, d) {
   demoData = demoData || SAMPLE.map(([id, need, who]) => ({id, need, who, status: "open"}));
   const c = demoData.find(x => x.id === d.id);
   if (a === "list") return {charms: demoData};
+  if (a === "label") return {label: {id: c.id, need: c.need, receiverName: "Sample Receiver (demo)", receiverAddress: "1 Example Street, Sampletown"}};
   if (a === "pledge") { if (c.status !== "open") throw new Error("Someone already pledged this charm"); Object.assign(c, {status: "pledged", donor: d.donor, item: d.item}); }
   if (a === "claim") { if (c.volunteer) throw new Error("Another volunteer already claimed this pickup"); c.volunteer = d.volunteer; }
   if (a === "collect") c.status = "collected";
@@ -60,11 +66,13 @@ async function api(action, data = {}) {
   return j;
 }
 
+let popId = null;
 function draw() {
   let r = 0, i = 0, h = "";
   charms.forEach(c => {
     if (i > r) { r++; i = 0; }
-    h += `<circle class="o ${c.status}" cx="${150 + (i - r / 2) * 50}" cy="${72 + r * 50}" r="15" tabindex="0" role="button" aria-label="Charm ${c.id}: ${esc(c.need)}, ${c.status}" onclick="show('${c.id}')" onkeydown="if(event.key==='Enter')show('${c.id}')"/>`;
+    const x = 150 + (i - r / 2) * 50, y = 72 + r * 50;
+    h += `<circle class="o ${c.status}${cur && cur.id === c.id ? " sel" : ""}${c.id === popId ? " pop" : ""}" cx="${150 + (i - r / 2) * 50}" cy="${72 + r * 50}" r="15" tabindex="0" role="button" aria-label="Charm ${c.id}: ${esc(c.need)}, ${c.status}" onclick="show('${c.id}')" onkeydown="if(event.key==='Enter')show('${c.id}')"/><text class="n${c.status === "open" ? "" : " nl"}" x="${x}" y="${y}" text-anchor="middle" dy=".35em">${esc(c.id.slice(1))}</text>`;
     i++;
   });
   $("charms").innerHTML = h;
@@ -76,25 +84,43 @@ function show(id, msg) {
   if (!cur) return;
   location.hash = id;
   const c = cur;
-  let h = (msg ? `<p class="note">${msg}</p>` : "") + `<h3>${esc(c.need)}</h3><p>For: ${esc(c.who)}. Status: <b>${c.status}</b></p>`;
-  if (c.status === "open") h += `<input id="dn" placeholder="Your name"><input id="di" placeholder="What will you bring?" value="${esc(c.need)}"><button onclick="act('pledge')">I will bring this</button>`;
+  let h = (msg ? `<p class="note">${msg}</p>` : "") + `<h3>Charm ${esc(c.id.slice(1))}: ${esc(c.need)}</h3><p>For: ${esc(c.who)}. Status: <b>${c.status}</b></p>`;
+  if (c.status === "open") h += `<input id="dn" placeholder="Your name"><input id="di" placeholder="What will you bring?" value="${esc(c.need)}"><input id="dp" type="tel" placeholder="Your phone number (only volunteers see it)"><button onclick="act('pledge')">I will bring this</button>`;
   else h += `<p>This charm is lit. ${esc(c.donor)} is bringing: ${esc(c.item)}.</p><p>${c.volunteer ? "Volunteer " + esc(c.volunteer) + " is collecting it." : "No volunteer has claimed the pickup yet."}</p>`;
-  h += `<details><summary>Volunteer tools</summary><input id="pin" type="password" placeholder="Volunteer PIN"><input id="vn" placeholder="Your name (volunteer)"><button onclick="act('claim')">I will collect this</button><button class="alt" onclick="act('collect')">Collected, label stuck on</button><button class="alt" onclick="act('deliver')">Handed over on Christmas</button><p>QR for this charm (print it on the charm):</p><img alt="QR code" width="140" height="140" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(location.href.split('#')[0] + '#' + c.id)}"></details>`;
+  h += `<details><summary>Volunteer tools</summary><input id="pin" type="password" placeholder="Volunteer PIN"><input id="vn" placeholder="Your name (volunteer)"><button onclick="act('claim')">I will collect this</button><button class="alt" onclick="printLabel()">Print receiver label (needs PIN)</button><button class="alt" onclick="act('collect')">Collected, label stuck on</button><button class="alt" onclick="act('deliver')">Handed over on Christmas</button><p>QR for this charm (print it on the charm):</p><img alt="QR code" width="140" height="140" src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(location.href.split('#')[0] + '#' + c.id)}"></details>`;
   $("panel").innerHTML = h;
+  draw();  // adds a white ring around the charm you opened
+}
+async function printLabel() {
+  const w = window.open("", "_blank", "width=420,height=520");
+  if (!w) return alert("Please allow pop-ups to print the label.");
+  try {
+    const l = (await api("label", {id: cur.id, pin: $("pin").value})).label;
+    const link = location.href.split("#")[0] + "#" + l.id;
+    w.document.write(`<body style="font-family:sans-serif;text-align:center;border:3px dashed #333;margin:12px;padding:12px"><h2>Deliver on Christmas</h2><p style="font-size:26px"><b>${esc(l.receiverName)}</b></p><p style="font-size:18px">${esc(l.receiverAddress)}</p><p>Item: ${esc(l.need)} (charm ${esc(l.id)})</p><img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(link)}" width="140" height="140" onload="print()"></body>`);
+    w.document.close();
+  } catch (e) { w.close(); alert(e.message); }
 }
 async function act(a) {
   const id = cur.id, d = {id};
-  if (a === "pledge") { d.donor = $("dn").value.trim(); d.item = $("di").value.trim(); if (!d.donor) return alert("Please enter your name."); }
+  if (a === "pledge") { d.donor = $("dn").value.trim(); d.item = $("di").value.trim(); d.phone = $("dp").value.trim(); if (!d.donor) return alert("Please enter your name."); if (d.phone.length < 8) return alert("Please enter a phone number so a volunteer can call you."); }
   else { d.pin = $("pin").value; if (a === "claim") { d.volunteer = $("vn").value.trim(); if (!d.volunteer) return alert("Please enter your volunteer name."); } }
   try {
     await api(a, d);
+    if (a === "pledge") popId = id;
     await load();
-    show(id, a === "pledge" ? `Thank you, ${esc(d.donor)}. Your light is on and a volunteer is on the way. You just helped someone stay warm this winter.` : "Saved.");
+    show(id, a === "pledge" ? `Thank you, ${esc(d.donor)}. Your light is on and a volunteer will call you on the number you gave. Look up at the tree: your charm is glowing. You just helped someone stay warm this winter.` : "Saved.");
+    if (a === "pledge") { window.scrollTo({top: 0, behavior: "smooth"}); setTimeout(() => { popId = null; draw(); }, 3500); }
   } catch (e) { alert(e.message); await load(); show(id); }
 }
 async function load() {
+  const old = Object.fromEntries(charms.map(c => [c.id, c.status]));
   charms = (await api("list")).charms.sort((a, b) => a.id.localeCompare(b.id, undefined, {numeric: true}));
+  // A charm that just lit up (pledged on another device) pulses for a few seconds
+  charms.forEach(c => { if (old[c.id] === "open" && c.status !== "open") { popId = c.id; setTimeout(() => { if (popId === c.id) { popId = null; draw(); } }, 3500); } });
   draw();
 }
+// Refresh every 5 seconds so a screen next to the real tree lights up when anyone pledges
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 5000);
 load().then(() => { if (location.hash) show(location.hash.slice(1)); }).catch(e => $("panel").textContent = "Could not load charms: " + e.message);
 </script></body></html>
