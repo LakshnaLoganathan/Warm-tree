@@ -50,7 +50,7 @@ A giving tree. Each charm on the tree is one real winter need. A donor picks a c
 | Mobile layout | The page fits phone screens | Most donors use phones |
 
 ## Architecture
-Browser (phone, laptop or tree screen) calls **AWS Amplify** (hosts the page), which calls **AWS Lambda** (runs the logic through a Function URL). Lambda reads and writes **Amazon DynamoDB** (stores charms) and publishes to **Amazon SNS** (emails volunteers).
+Browser calls **AWS Amplify** -hosts the page, which calls **AWS Lambda** -runs the logic through a Function URL. Lambda reads and writes **Amazon DynamoDB** -stores charms and publishes to **Amazon SNS** -emails volunteers.
 
 | Action | Who | What it does |
 |---|---|---|
@@ -61,23 +61,13 @@ Browser (phone, laptop or tree screen) calls **AWS Amplify** (hosts the page), w
 | `collect` | Volunteer (PIN) | Moves pledged to collected |
 | `deliver` | Volunteer (PIN) | Moves collected to delivered |
 
-## Set it up yourself
-1. **AWS account:** sign up, choose the Free plan, set a zero-spend budget, and use one Region (Mumbai, `ap-south-1`) everywhere.
-2. **DynamoDB:** create the table `WarmTreeCharms` with partition key `id` (String).
-3. **SNS:** create the Standard topic `warm-tree-pledges`, add each volunteer's email as a subscription, and have each person click Confirm in their email.
-4. **Lambda:** create `warm-tree-api` (Python), paste `lambda_function.py`, click Deploy, and set the variables `TABLE_NAME`, `TOPIC_ARN` (the topic ARN) and `VOLUNTEER_PIN`. The function's role needs DynamoDB and SNS access.
-5. **Function URL:** create one with Auth type NONE and leave CORS unticked, because the code sends the CORS headers.
-6. **Page:** paste the Function URL into `API_URL` in `index.html`.
-7. **Amplify:** create an app by zip upload, upload a zip holding `index.html`, and for updates use Deployments, then Create deployment.
-8. **First run:** open the page. The first load fills the table with sample charms.
-
-## Test checklist
-- Pledge a charm: it turns gold, stays gold after a refresh, and the email arrives.
-- Open the same charm on two devices: the second pledge is refused.
-- Pledge on a phone: a laptop showing the tree lights up within about 5 seconds.
-- Claim with the PIN, then claim again: the second claim is refused.
-- Print a label: it shows the receiver and no donor details.
-- Mark collected, then delivered.
+Test checklist
+Pledge a charm: it turns gold, stays gold after a refresh, and the email arrives.
+Open the same charm on two devices: the second pledge is refused.
+Pledge on a phone: a laptop showing the tree lights up within about 5 seconds.
+Claim with the PIN, then claim again: the second claim is refused.
+Print a label: it shows the receiver and no donor details.
+Mark collected, then delivered.
 
 ## Privacy and security
 - Every receiver in this build is **fictional**. Real names and addresses need the receiver's consent.
@@ -87,14 +77,6 @@ Browser (phone, laptop or tree screen) calls **AWS Amplify** (hosts the page), w
 - The role used here is broader than a real product should use.
 - QR images come from an outside service.
 - Never commit the PIN to GitHub.
-
-## Limits and next steps
-- **Glowing charms on the real tree:** an LED and a small Wi-Fi controller in each charm, driven through AWS IoT Core. Not built yet.
-- A donor survey in one city to plan real charms.
-- Individual volunteer logins instead of one PIN.
-- Alerts per neighbourhood, so only local volunteers are emailed.
-- A narrower role for Lambda.
-- SMS and WhatsApp alerts.
 
 ## How it was built (changes in order)
 1. **First version:** tree, pledge, volunteer steps, AWS setup.
@@ -106,5 +88,3 @@ Browser (phone, laptop or tree screen) calls **AWS Amplify** (hosts the page), w
 7. **Ring and pulse:** a donor can see which charm is theirs.
 8. **Live refresh and numbers:** a screen near the tree updates by itself.
 
-## AI tools used
-Claude (Anthropic) helped plan the project, write the code and explain AWS. Our team set up AWS, tested every step and made the decisions.
